@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FFLite</string>
+    <string name="channel_processing">FFmpeg 处理进度</string>
+    <string name="channel_results">FFmpeg 处理结果</string>
+</resources>
