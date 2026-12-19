@@ -3,6 +3,13 @@
 > 参考 **escrcpy** 的理念：把强大的命令行工具，包装成“对象优先、控制栏、预设复用、命令透明”的图形工作流。
 > 本项目先做 **GUI 设计**，优先适配 **Android 原生 Kotlin + Jetpack Compose**。
 
+## 下载
+
+- [v0.1.0-alpha debug APK](https://github.com/ksirf5621/fflite/releases/tag/v0.1.0-alpha)
+- 源码：[github.com/ksirf5621/fflite](https://github.com/ksirf5621/fflite)
+
+> 当前为 debug 构建，仅用于测试；真机已验证单文件 H.264 MP4 转码，批量流程验证中。
+
 ## 先看这里
 
 | 内容 | 位置 |
