@@ -1,6 +1,8 @@
 package com.fflite.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +49,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -61,6 +65,11 @@ import com.fflite.app.ui.components.formatBytes
 import com.fflite.app.ui.components.formatDuration
 import com.fflite.app.ui.components.formatSpeed
 import com.fflite.app.ui.components.formatTime
+import com.fflite.app.ui.theme.LocalPrismScheme
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismGlassSurface
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,6 +85,17 @@ fun RunningScreen(
     var showLog by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
+    val prism = LocalPrismScheme.current
+
+    val backSource = remember { MutableInteractionSource() }
+    val emptyBackSource = remember { MutableInteractionSource() }
+    val cancelSource = remember { MutableInteractionSource() }
+    val retrySource = remember { MutableInteractionSource() }
+    val openSource = remember { MutableInteractionSource() }
+    val shareSource = remember { MutableInteractionSource() }
+    val againSource = remember { MutableInteractionSource() }
+    val logAllSource = remember { MutableInteractionSource() }
+    val copySource = remember { MutableInteractionSource() }
 
     var elapsed by remember { mutableLongStateOf(0L) }
     LaunchedEffect(task?.id, task?.status, task?.startedAt) {
@@ -95,17 +115,21 @@ fun RunningScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("任务详情", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = backSource,
+                        modifier = Modifier.pressFeedback(backSource)
+                    ) {
                         Icon(Icons.Outlined.ArrowBack, "返回")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -120,7 +144,11 @@ fun RunningScreen(
             ) {
                 Text("任务不存在或已被删除", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onBack) { Text("返回") }
+                TextButton(
+                    onClick = onBack,
+                    interactionSource = emptyBackSource,
+                    modifier = Modifier.pressFeedback(emptyBackSource)
+                ) { Text("返回") }
             }
             return@Scaffold
         }
@@ -150,14 +178,14 @@ fun RunningScreen(
                     Icon(
                         Icons.Outlined.CheckCircle,
                         null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = prism.success,
                         modifier = Modifier.size(150.dp)
                     )
                 } else if (isFailed) {
                     Icon(
                         Icons.Outlined.ErrorOutline,
                         null,
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = prism.destructive,
                         modifier = Modifier.size(150.dp)
                     )
                 } else {
@@ -222,12 +250,12 @@ fun RunningScreen(
                 isDone -> Text(
                     "已保存 · ${formatBytes(task.outputBytes)} · 用时 ${formatDuration(elapsed)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = prism.success
                 )
                 isFailed -> Text(
                     "处理没有完成，源文件不会被修改",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = prism.destructive
                 )
                 else -> Text(
                     task.errorMessage ?: "任务已结束",
@@ -245,26 +273,29 @@ fun RunningScreen(
                     onClick = { onCancel(task) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        .height(50.dp)
+                        .pressFeedback(cancelSource),
+                    shape = PrismShapes.continuous(16.dp),
+                    interactionSource = cancelSource,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = prism.destructiveContainer,
+                        contentColor = prism.onDestructiveContainer
                     )
                 ) { Text("取消任务") }
             }
             if (isFailed || task.status == TaskStatus.CANCELED || task.status == TaskStatus.INTERRUPTED) {
                 if (task.errorMessage != null) {
-                    Surface(
+                    PrismGlassSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                        shape = PrismShapes.continuous(22.dp),
+                        tint = prism.destructiveContainer,
+                        alpha = 0.55f
                     ) {
                         Text(
                             task.errorMessage,
                             modifier = Modifier.padding(14.dp),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = prism.onDestructiveContainer
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -273,8 +304,10 @@ fun RunningScreen(
                     onClick = { onRetry(task) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp),
-                    shape = MaterialTheme.shapes.medium
+                        .height(50.dp)
+                        .pressFeedback(retrySource),
+                    shape = PrismShapes.continuous(16.dp),
+                    interactionSource = retrySource
                 ) {
                     Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -290,8 +323,10 @@ fun RunningScreen(
                         onClick = { onOpen(task) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
-                        shape = MaterialTheme.shapes.medium
+                            .height(50.dp)
+                            .pressFeedback(openSource),
+                        shape = PrismShapes.continuous(16.dp),
+                        interactionSource = openSource
                     ) {
                         Text("打开")
                     }
@@ -299,8 +334,10 @@ fun RunningScreen(
                         onClick = { onShare(task) },
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp),
-                        shape = MaterialTheme.shapes.medium
+                            .height(50.dp)
+                            .pressFeedback(shareSource),
+                        shape = PrismShapes.continuous(16.dp),
+                        interactionSource = shareSource
                     ) {
                         Icon(Icons.Outlined.Share, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -308,36 +345,41 @@ fun RunningScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { onRetry(task) }) { Text("再处理一次") }
+                TextButton(
+                    onClick = { onRetry(task) },
+                    interactionSource = againSource,
+                    modifier = Modifier.pressFeedback(againSource)
+                ) { Text("再处理一次") }
             }
 
             if (task.logText.isNotBlank()) {
                 Spacer(Modifier.height(16.dp))
-                Surface(
+                PrismCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    shape = PrismShapes.continuous(22.dp),
+                    contentPadding = 14.dp
                 ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Terminal, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("FFmpeg 日志", style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { showLog = true }) { Text("查看全部") }
-                        }
-                        Text(
-                            task.logText.lines().takeLast(6).joinToString("\n"),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                lineHeight = 15.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 6
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Terminal, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("FFmpeg 日志", style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { showLog = true },
+                            interactionSource = logAllSource,
+                            modifier = Modifier.pressFeedback(logAllSource)
+                        ) { Text("查看全部") }
                     }
+                    Text(
+                        task.logText.lines().takeLast(6).joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            lineHeight = 15.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 6
+                    )
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -356,10 +398,14 @@ fun RunningScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("FFmpeg 日志", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        clipboard.setText(AnnotatedString(task.logText))
-                        showLog = false
-                    }) {
+                    IconButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(task.logText))
+                            showLog = false
+                        },
+                        interactionSource = copySource,
+                        modifier = Modifier.pressFeedback(copySource)
+                    ) {
                         Icon(Icons.Outlined.ContentCopy, "复制日志")
                     }
                 }
@@ -384,32 +430,29 @@ fun RunningScreen(
 
 @Composable
 private fun StatsCard(task: TaskEntity, elapsed: Long, queued: Boolean) {
-    Surface(
+    PrismCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = PrismShapes.continuous(22.dp),
+        contentPadding = 16.dp
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatItem("进度", if (queued) "排队中" else "${(task.progress * 100).toInt()}%", Modifier.weight(1f))
-                StatItem("速度", formatSpeed(task.speed) ?: "--", Modifier.weight(1f))
-                StatItem("剩余", etaText(task, elapsed), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatItem("帧率", task.fps?.let { "%.1f fps".format(it) } ?: "--", Modifier.weight(1f))
-                StatItem("已处理帧", task.currentFrame?.toString() ?: "--", Modifier.weight(1f))
-                StatItem("已用", formatDuration(elapsed), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "开始时间 ${task.startedAt?.let { formatTime(it) } ?: "等待中"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            StatItem("进度", if (queued) "排队中" else "${(task.progress * 100).toInt()}%", Modifier.weight(1f))
+            StatItem("速度", formatSpeed(task.speed) ?: "--", Modifier.weight(1f))
+            StatItem("剩余", etaText(task, elapsed), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            StatItem("帧率", task.fps?.let { "%.1f fps".format(it) } ?: "--", Modifier.weight(1f))
+            StatItem("已处理帧", task.currentFrame?.toString() ?: "--", Modifier.weight(1f))
+            StatItem("已用", formatDuration(elapsed), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "开始时间 ${task.startedAt?.let { formatTime(it) } ?: "等待中"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -424,6 +467,25 @@ private fun StatItem(label: String, value: String, modifier: Modifier = Modifier
         )
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/**
+ * Prism 按压反馈：按下时轻微缩放，松手回弹。
+ *
+ * 使用 [PrismMotion.press] 动画规格，通过 [MutableInteractionSource] 感知按压状态。
+ */
+@Composable
+private fun Modifier.pressFeedback(interactionSource: MutableInteractionSource): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = PrismMotion.press,
+        label = "running-press-scale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 

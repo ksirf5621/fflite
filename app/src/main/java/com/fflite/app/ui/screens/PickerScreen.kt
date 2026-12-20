@@ -1,8 +1,11 @@
 package com.fflite.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Tune
@@ -35,11 +38,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +56,10 @@ import com.fflite.app.domain.estimateOutputBytes
 import com.fflite.app.ui.components.MediaSummaryCard
 import com.fflite.app.ui.components.SelectChips
 import com.fflite.app.ui.components.formatBytes
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismGlassSurface
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,34 +76,58 @@ fun PickerScreen(
     var category by rememberSaveable { mutableStateOf<PresetCategory?>(null) }
     val filtered = if (category == null) presets else presets.filter { it.category == category }
 
+    // 按压反馈（PrismMotion.press）
+    val backInteraction = remember { MutableInteractionSource() }
+    val backScale = rememberPressScale(backInteraction)
+    val nextInteraction = remember { MutableInteractionSource() }
+    val nextScale = rememberPressScale(nextInteraction)
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("选择预设", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = backInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = backScale
+                            scaleY = backScale
+                        }
+                    ) {
                         Icon(Icons.Outlined.ArrowBack, "返回")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                tonalElevation = 2.dp
+            PrismGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = PrismShapes.continuous(
+                    topStart = 24.dp,
+                    topEnd = 24.dp,
+                    bottomEnd = 0.dp,
+                    bottomStart = 0.dp
+                ),
+                alpha = 0.86f
             ) {
                 Button(
                     onClick = onNext,
                     enabled = media != null,
+                    interactionSource = nextInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .height(52.dp),
-                    shape = MaterialTheme.shapes.medium
+                        .height(52.dp)
+                        .graphicsLayer {
+                            scaleX = nextScale
+                            scaleY = nextScale
+                        },
+                    shape = PrismShapes.continuous(24.dp)
                 ) {
                     Text(
                         if (mediaCount > 1) "下一步 · 调整批量参数（$mediaCount 个）" else "下一步 · 调整参数",
@@ -149,23 +183,33 @@ fun PickerScreen(
                 )
             }
             item {
-                Surface(
+                val interactionSource = remember { MutableInteractionSource() }
+                val scale = rememberPressScale(interactionSource)
+                val shape = PrismShapes.continuous(20.dp)
+                PrismCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.large)
-                        .clickable(onClick = onCustom),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onCustom
+                        ),
+                    shape = shape,
+                    contentPadding = 16.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(PrismShapes.continuous(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
@@ -193,6 +237,20 @@ fun PickerScreen(
     }
 }
 
+/**
+ * 按压反馈的缩放系数：按下时轻微缩小，松手后按 [PrismMotion.press] 弹回。
+ */
+@Composable
+private fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = PrismMotion.press,
+        label = "prism-press-scale"
+    )
+    return scale
+}
+
 @Composable
 private fun PresetRow(
     preset: Preset,
@@ -201,18 +259,29 @@ private fun PresetRow(
     onClick: () -> Unit
 ) {
     val estimate = media?.let { estimateOutputBytes(it, preset.spec) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = rememberPressScale(interactionSource)
+    val shape = PrismShapes.continuous(20.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = shape,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surface,
+        else MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         )
     ) {
         Row(
@@ -231,7 +300,7 @@ private fun PresetRow(
                     if (preset.id.startsWith("custom_")) {
                         Spacer(Modifier.width(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(

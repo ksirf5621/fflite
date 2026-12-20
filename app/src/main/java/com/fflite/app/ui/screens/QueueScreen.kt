@@ -1,5 +1,8 @@
 package com.fflite.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,14 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -26,9 +30,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fflite.app.data.db.TaskEntity
@@ -39,6 +47,10 @@ import com.fflite.app.ui.components.EmptyState
 import com.fflite.app.ui.components.FFLiteBottomBar
 import com.fflite.app.ui.components.LogSheet
 import com.fflite.app.ui.components.TaskCard
+import com.fflite.app.ui.theme.LocalPrismScheme
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,19 +74,28 @@ fun QueueScreen(
         .filterValues { group -> group.any { it.status.isActive } }
     var logTask by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    val prism = LocalPrismScheme.current
+    val clearInteraction = remember { MutableInteractionSource() }
+    val confirmInteraction = remember { MutableInteractionSource() }
+    val dismissInteraction = remember { MutableInteractionSource() }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("任务队列", fontWeight = FontWeight.Bold) },
                 actions = {
                     if (history.isNotEmpty()) {
-                        TextButton(onClick = { confirmClear = true }) { Text("清空历史") }
+                        TextButton(
+                            onClick = { confirmClear = true },
+                            modifier = Modifier.then(queuePressModifier(clearInteraction)),
+                            interactionSource = clearInteraction,
+                            colors = ButtonDefaults.textButtonColors(contentColor = prism.destructive)
+                        ) { Text("清空历史") }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
@@ -162,13 +183,22 @@ fun QueueScreen(
             title = { Text("清空历史记录？") },
             text = { Text("会删除所有已完成、失败和已取消的任务记录，已输出的文件不会被删除。") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    onClearHistory()
-                }) { Text("清空") }
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        onClearHistory()
+                    },
+                    modifier = Modifier.then(queuePressModifier(confirmInteraction)),
+                    interactionSource = confirmInteraction,
+                    colors = ButtonDefaults.textButtonColors(contentColor = prism.destructive)
+                ) { Text("清空") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+                TextButton(
+                    onClick = { confirmClear = false },
+                    interactionSource = dismissInteraction,
+                    modifier = Modifier.then(queuePressModifier(dismissInteraction))
+                ) { Text("取消") }
             }
         )
     }
@@ -194,10 +224,12 @@ private fun BatchGroupCard(
             finished.toFloat() / total
         }
     }
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp
+    val prism = LocalPrismScheme.current
+    val cancelInteraction = remember { MutableInteractionSource() }
+    PrismCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = PrismShapes.continuous(22.dp),
+        contentPadding = 0.dp
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -214,11 +246,20 @@ private fun BatchGroupCard(
                             "已完成 $finished / $total"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (activeTask == null && finished == total) {
+                            prism.success
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
                 if (hasActive) {
-                    TextButton(onClick = onCancelGroup) { Text("全部取消") }
+                    TextButton(
+                        onClick = onCancelGroup,
+                        modifier = Modifier.then(queuePressModifier(cancelInteraction)),
+                        interactionSource = cancelInteraction,
+                        colors = ButtonDefaults.textButtonColors(contentColor = prism.destructive)
+                    ) { Text("全部取消") }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -226,10 +267,28 @@ private fun BatchGroupCard(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp),
+                    .height(6.dp)
+                    .clip(CircleShape),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
         }
+    }
+}
+
+/**
+ * Prism 按压反馈：按下时轻微缩小，松开后用 [PrismMotion.press] 弹回。
+ */
+@Composable
+private fun queuePressModifier(interactionSource: MutableInteractionSource): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = PrismMotion.press,
+        label = "queue-press-scale"
+    )
+    return Modifier.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }

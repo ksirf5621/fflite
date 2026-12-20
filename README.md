@@ -5,10 +5,11 @@
 
 ## 下载
 
+- [v0.2.0-alpha debug APK（Prism 设计语言版，推荐）](https://github.com/ksirf5621/fflite/releases/tag/v0.2.0-alpha)
 - [v0.1.0-alpha debug APK](https://github.com/ksirf5621/fflite/releases/tag/v0.1.0-alpha)
 - 源码：[github.com/ksirf5621/fflite](https://github.com/ksirf5621/fflite)
 
-> 当前为 debug 构建，仅用于测试；真机已验证单文件 H.264 MP4 转码，批量流程验证中。
+> 当前为 debug 构建，仅用于测试；真机已验证单文件 H.264 MP4 转码与 Prism 全套视觉，批量流程验证中。
 
 ## 先看这里
 
@@ -23,7 +24,10 @@
 | GUI 设计规范（颜色 / 字体 / 组件 / 页面标注） | [`docs/02-GUI设计规范.md`](docs/02-GUI设计规范.md) |
 | Android Kotlin/Compose 实现映射 | [`docs/03-Android-Kotlin实现映射.md`](docs/03-Android-Kotlin实现映射.md) |
 | MVP 范围与路线图 | [`docs/04-MVP与路线图.md`](docs/04-MVP与路线图.md) |
-| 真机界面截图 | [`screenshot-home.png`](screenshot-home.png) |
+| Prism 设计语言（HCT 配色 / 连续圆角 / 液态玻璃 / 弹簧动效） | [`docs/05-Prism设计语言.md`](docs/05-Prism设计语言.md) |
+| Prism 落地规范（给改代码的人） | [`docs/05-Prism设计语言落地规范.md`](docs/05-Prism设计语言落地规范.md) |
+| **真机界面截图（Prism 版）** | [`docs/screenshots/`](docs/screenshots/) |
+| v0.1 版真机界面截图 | [`screenshot-home.png`](screenshot-home.png) |
 
 ## 一句话产品
 
@@ -97,6 +101,9 @@ Android 工程源码位于本仓库根目录，首发引擎采用 Maven 上的�
 4. 队列与历史：Room 持久化、串行处理、批量 `groupId` 分组卡片、批量取消；服务空闲后自动退出；重启后恢复 `QUEUED` 任务。
 5. 设置：主题、文件名模板、硬件加速开关、高级参数默认展开、输出目录、清空历史；通知权限引导。
 6. 已编译并安装到真机（realme RMX5200，Android 17 / API 37）；单文件 H.264 MP4 转码闭环已跑通（`ffmpeg-kit-full`，输出 3.9 MB）。批量真机验证仍待完成。
+7. **Prism 设计语言**（Kotlin + Compose 原生重写，未复制 GPL 源码）：自研 HCT 取色引擎（8 个文件，与 Dart 原版逐位一致）、超椭圆连续圆角、液态玻璃材质、极光背景、弹簧动效；设置页可选四种配色风格（鲜明 / 染色 / 柔和 / 单色）与种子色，并可切回 Material You 系统动态取色。全套界面已在真机逐屏复验（任务中心 / 队列 / 预设 / 预设选择 / 任务详情 / 设置），连续圆角、玻璃导航条、状态色与极光背景均正常。
+
+单元测试覆盖 HCT 保真度与超椭圆几何（28 个用例，`./gradlew :app:testDebugUnitTest --offline --no-configuration-cache`）。
 
 已知待做：
 

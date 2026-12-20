@@ -25,6 +25,14 @@
 - 对比度：正文/背景 ≥ 4.5:1；大字号与图形 ≥ 3:1；禁用态允许降低但保持可感知。
 - 深色与浅色同等设计，不做“自动反色”；表面层用明度层次而非纯阴影。
 
+> **Prism 取色（现行实现）**：上表是 FFLite 的**品牌基色**，也是设置页的默认种子色
+> （`#0E9F6E`）。运行时配色实际由 **HCT 引擎**从种子色派生：用户可在
+> 「设置 → 配色」切换四种风格（鲜明 / 染色 / 柔和 / 单色）与种子色，
+> Android 12+ 还能切回系统的 **Material You 动态取色**。
+> 状态色（成功 / 警告 / 危险）也由 HCT 派生，会跟随明暗模式与配色风格变化，
+> 因此组件代码**不得写死状态色**，一律取 `LocalPrismScheme.current`。
+> 详见 [`05-Prism设计语言.md`](05-Prism设计语言.md)。
+
 ### 1.2 字体
 
 | 角色 | 字号/行高 | 字重 | 字体 |
@@ -48,6 +56,15 @@
 - 4dp 基准栅格；页面左右边距 16dp（宽屏 24dp）；区块间距 20dp；卡片内边距 14–16dp；元素间距 8/12dp。
 - 圆角：卡片 16–20dp，按钮 14dp，输入框 14dp，缩略图 12dp，chip 999dp（胶囊），Bottom Sheet 顶部 28dp，FAB 16dp。
 - 阴影：卡片默认无阴影，靠 `surface` + 1dp `border` 分层；Bottom Sheet 与手机外框用柔和阴影；运行中进度条使用 4dp 高圆角条，不加发光。
+
+> **连续圆角与液态玻璃（现行实现）**：上表的圆角数值在代码中**不再**用
+> `RoundedCornerShape`，而是用 Prism 的**超椭圆连续圆角**
+> （`PrismShapes.continuous(radius)`，squircle 曲线），各档位由
+> `MaterialTheme.shapes` 统一提供：extraSmall 8dp / small 12dp / medium 16dp /
+> large 20dp / extraLarge 28dp。
+> 浮层（底部导航、卡片、Sheet）使用 `PrismGlassSurface` / `PrismCard`：
+> 半透明着色 + 镜面渐变 + 渐变描边 + 柔和投影，背景由 `PrismAurora` 极光层提供可透视的景色。
+> 详见 [`05-Prism设计语言落地规范.md`](05-Prism设计语言落地规范.md)。
 
 ### 1.4 图标与插画
 

@@ -1,6 +1,8 @@
 package com.fflite.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -44,6 +45,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +68,11 @@ import com.fflite.app.ui.components.MediaSummaryCard
 import com.fflite.app.ui.components.SelectChips
 import com.fflite.app.ui.components.formatBytes
 import com.fflite.app.ui.components.formatDuration
+import com.fflite.app.ui.theme.LocalPrismScheme
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismGlassSurface
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +98,7 @@ fun EditorScreen(
     var advanced by rememberSaveable { mutableStateOf(advancedDefault) }
     val clipboard = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val prism = LocalPrismScheme.current
     val effectiveSpec = spec.copy(hardwareAccel = spec.hardwareAccel && settingsHardware).normalized()
     val command = runCatching {
         CommandBuilder.display(CommandBuilder.previewArgs(effectiveSpec))
@@ -103,33 +112,71 @@ fun EditorScreen(
     val trimValid = endMs == null || (endMs > startMs && (minDurationMs == null || minDurationMs <= 0 || endMs <= minDurationMs))
     val isBatch = mediaCount > 1
 
+    // 按压反馈（PrismMotion.press）
+    val backInteraction = remember { MutableInteractionSource() }
+    val backScale = rememberPressScale(backInteraction)
+    val savePresetInteraction = remember { MutableInteractionSource() }
+    val savePresetScale = rememberPressScale(savePresetInteraction)
+    val startInteraction = remember { MutableInteractionSource() }
+    val startScale = rememberPressScale(startInteraction)
+    val commandInteraction = remember { MutableInteractionSource() }
+    val commandScale = rememberPressScale(commandInteraction)
+    val copyInteraction = remember { MutableInteractionSource() }
+    val copyScale = rememberPressScale(copyInteraction)
+    val closeSheetInteraction = remember { MutableInteractionSource() }
+    val closeSheetScale = rememberPressScale(closeSheetInteraction)
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(if (isBatch) "批量调整参数" else "调整参数", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = backInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = backScale
+                            scaleY = backScale
+                        }
+                    ) {
                         Icon(Icons.Outlined.ArrowBack, "返回")
                     }
                 },
                 actions = {
-                    TextButton(onClick = {
-                        saveName = presetName
-                        showSave = true
-                    }) { Text("存为预设") }
+                    TextButton(
+                        onClick = {
+                            saveName = presetName
+                            showSave = true
+                        },
+                        interactionSource = savePresetInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = savePresetScale
+                            scaleY = savePresetScale
+                        }
+                    ) { Text("存为预设") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                tonalElevation = 2.dp
+            PrismGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = PrismShapes.continuous(
+                    topStart = 24.dp,
+                    topEnd = 24.dp,
+                    bottomEnd = 0.dp,
+                    bottomStart = 0.dp
+                ),
+                alpha = 0.86f
             ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -147,24 +194,33 @@ fun EditorScreen(
                         Text(
                             if (outputTreeUri.isNullOrBlank()) "应用专属目录" else "已选输出目录",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (outputTreeUri.isNullOrBlank()) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                prism.success
+                            }
                         )
                     }
                     if (!trimValid) {
                         Text(
                             "裁剪结束时间需要大于开始时间，且不超过源时长",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = prism.destructive
                         )
                     }
                     Spacer(Modifier.height(6.dp))
                     Button(
                         onClick = onStart,
                         enabled = media != null && mediaCount > 0 && trimValid,
+                        interactionSource = startInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = MaterialTheme.shapes.medium
+                            .height(52.dp)
+                            .graphicsLayer {
+                                scaleX = startScale
+                                scaleY = startScale
+                            },
+                        shape = PrismShapes.continuous(20.dp)
                     ) {
                         Text(
                             if (isBatch) "加入队列（$mediaCount 个）" else "开始处理",
@@ -429,7 +485,14 @@ fun EditorScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { showCommand = true }) {
+                    TextButton(
+                        onClick = { showCommand = true },
+                        interactionSource = commandInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = commandScale
+                            scaleY = commandScale
+                        }
+                    ) {
                         Text("查看完整命令")
                     }
                 }
@@ -470,7 +533,7 @@ fun EditorScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("例如 -metadata title=FFLite") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = PrismShapes.continuous(12.dp)
                         )
                     }
                 }
@@ -487,17 +550,24 @@ fun EditorScreen(
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("FFmpeg 命令", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        clipboard.setText(AnnotatedString(command))
-                        showCommand = false
-                    }) {
+                    IconButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(command))
+                            showCommand = false
+                        },
+                        interactionSource = copyInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = copyScale
+                            scaleY = copyScale
+                        }
+                    ) {
                         Icon(Icons.Outlined.ContentCopy, "复制命令")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = PrismShapes.continuous(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Text(
                         command,
@@ -514,8 +584,14 @@ fun EditorScreen(
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(
                     onClick = { showCommand = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
+                    interactionSource = closeSheetInteraction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = closeSheetScale
+                            scaleY = closeSheetScale
+                        },
+                    shape = PrismShapes.continuous(18.dp)
                 ) { Text("关闭") }
                 Spacer(Modifier.height(20.dp))
             }
@@ -532,7 +608,7 @@ fun EditorScreen(
                     onValueChange = { saveName = it },
                     label = { Text("预设名称") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = PrismShapes.continuous(12.dp)
                 )
             },
             confirmButton = {
@@ -551,6 +627,20 @@ fun EditorScreen(
     }
 }
 
+/**
+ * 按压反馈的缩放系数：按下时轻微缩小，松手后按 [PrismMotion.press] 弹回。
+ */
+@Composable
+private fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = PrismMotion.press,
+        label = "prism-press-scale"
+    )
+    return scale
+}
+
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
     Column {
@@ -559,13 +649,12 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
-        Surface(
+        PrismCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = PrismShapes.continuous(22.dp),
+            contentPadding = 16.dp
         ) {
-            Column(Modifier.padding(16.dp)) { content() }
+            content()
         }
     }
 }
@@ -593,7 +682,7 @@ private fun TrimFields(
             modifier = Modifier.weight(1f),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            shape = RoundedCornerShape(12.dp)
+            shape = PrismShapes.continuous(12.dp)
         )
         OutlinedTextField(
             value = endText,
@@ -607,7 +696,7 @@ private fun TrimFields(
             modifier = Modifier.weight(1f),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            shape = RoundedCornerShape(12.dp)
+            shape = PrismShapes.continuous(12.dp)
         )
     }
 }

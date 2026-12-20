@@ -3,8 +3,10 @@ package com.fflite.app.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -37,9 +38,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fflite.app.data.db.TaskEntity
@@ -48,6 +53,9 @@ import com.fflite.app.ui.MainViewModel
 import com.fflite.app.ui.components.EmptyState
 import com.fflite.app.ui.components.FFLiteBottomBar
 import com.fflite.app.ui.components.TaskCard
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,8 +81,14 @@ fun HomeScreen(
     val recent = uiState.tasks.filter { !it.status.isActive }.take(4)
     val activeCount = active.size
 
+    // 每个可点击元素一个交互源，用来驱动 Prism 的按压缩放反馈。
+    val mediaInteraction = remember { MutableInteractionSource() }
+    val settingsInteraction = remember { MutableInteractionSource() }
+    val queueInteraction = remember { MutableInteractionSource() }
+    val allInteraction = remember { MutableInteractionSource() }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -82,7 +96,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
-                                .clip(RoundedCornerShape(9.dp))
+                                .clip(PrismShapes.continuous(10.dp))
                                 .background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center
                         ) {
@@ -98,12 +112,16 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onNavigate(MainViewModel.ROUTE_SETTINGS) }) {
+                    IconButton(
+                        onClick = { onNavigate(MainViewModel.ROUTE_SETTINGS) },
+                        modifier = Modifier.pressScale(settingsInteraction, 0.9f),
+                        interactionSource = settingsInteraction
+                    ) {
                         Icon(Icons.Outlined.Settings, "设置")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
@@ -137,15 +155,16 @@ fun HomeScreen(
                 }
             }
             item {
+                // 强调块：仍然是 Surface，但换成连续圆角并加上按压反馈。
                 Surface(
+                    onClick = { picker.launch(arrayOf("video/*", "audio/*")) },
+                    enabled = !uiState.draft.loadingMedia,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.extraLarge)
-                        .clickable(enabled = !uiState.draft.loadingMedia) {
-                            picker.launch(arrayOf("video/*", "audio/*"))
-                        },
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primary
+                        .pressScale(mediaInteraction, 0.97f),
+                    shape = PrismShapes.continuous(24.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    interactionSource = mediaInteraction
                 ) {
                     Row(
                         modifier = Modifier.padding(20.dp),
@@ -198,7 +217,11 @@ fun HomeScreen(
                     ) {
                         Text("正在处理", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { onNavigate(MainViewModel.ROUTE_QUEUE) }) {
+                        TextButton(
+                            onClick = { onNavigate(MainViewModel.ROUTE_QUEUE) },
+                            modifier = Modifier.pressScale(queueInteraction, 0.95f),
+                            interactionSource = queueInteraction
+                        ) {
                             Text("队列")
                         }
                     }
@@ -223,7 +246,11 @@ fun HomeScreen(
                     Text("最近任务", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.weight(1f))
                     if (uiState.tasks.isNotEmpty()) {
-                        TextButton(onClick = { onNavigate(MainViewModel.ROUTE_QUEUE) }) {
+                        TextButton(
+                            onClick = { onNavigate(MainViewModel.ROUTE_QUEUE) },
+                            modifier = Modifier.pressScale(allInteraction, 0.95f),
+                            interactionSource = allInteraction
+                        ) {
                             Text("查看全部")
                         }
                     }
@@ -231,10 +258,9 @@ fun HomeScreen(
             }
             if (uiState.tasks.isEmpty()) {
                 item {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 1.dp
+                    PrismCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = 0.dp
                     ) {
                         EmptyState(
                             icon = Icons.Outlined.FolderOpen,
@@ -267,5 +293,28 @@ fun HomeScreen(
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
+    }
+}
+
+/**
+ * Prism 按压反馈：按下时轻微缩小，松开时用 [PrismMotion.press] 弹回原位。
+ *
+ * 交互源需要交给真正处理点击的组件（Surface / IconButton / TextButton），
+ * 这里只负责把按下状态翻译成缩放动画。
+ */
+@Composable
+private fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.96f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = PrismMotion.press,
+        label = "prism-press-scale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }

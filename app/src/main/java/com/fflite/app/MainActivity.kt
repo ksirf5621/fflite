@@ -38,6 +38,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.fflite.app.data.db.TaskEntity
 import com.fflite.app.service.ProcessingService
 import com.fflite.app.ui.MainUiState
@@ -53,6 +55,8 @@ import com.fflite.app.ui.screens.QueueScreen
 import com.fflite.app.ui.screens.RunningScreen
 import com.fflite.app.ui.screens.SettingsScreen
 import com.fflite.app.ui.theme.FFLiteTheme
+import com.fflite.app.ui.theme.prism.PrismAurora
+import com.fflite.app.ui.theme.prism.PrismMotion
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -66,17 +70,26 @@ class MainActivity : ComponentActivity() {
         extractTaskId(intent)
         setContent {
             val state by vm.uiState.collectAsStateWithLifecycle()
-            FFLiteTheme(themeMode = state.settings.themeMode) {
+            FFLiteTheme(
+                themeMode = state.settings.themeMode,
+                colorStyle = state.settings.colorStyle,
+                seedColor = state.settings.seedColor,
+                dynamicColor = state.settings.dynamicColor
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    FFLiteRoot(
-                        vm = vm,
-                        state = state,
-                        pendingTaskId = pendingTaskId.value,
-                        onTaskOpened = { pendingTaskId.value = null }
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        // Prism 极光背景：给玻璃面板提供可透视的内容。
+                        PrismAurora(Modifier.fillMaxSize())
+                        FFLiteRoot(
+                            vm = vm,
+                            state = state,
+                            pendingTaskId = pendingTaskId.value,
+                            onTaskOpened = { pendingTaskId.value = null }
+                        )
+                    }
                 }
             }
         }
@@ -142,7 +155,11 @@ private fun FFLiteRoot(
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = MainViewModel.ROUTE_HOME
+            startDestination = MainViewModel.ROUTE_HOME,
+            enterTransition = { fadeIn(PrismMotion.fadeSlow) },
+            exitTransition = { fadeOut(PrismMotion.fade) },
+            popEnterTransition = { fadeIn(PrismMotion.fadeSlow) },
+            popExitTransition = { fadeOut(PrismMotion.fade) },
         ) {
             composable(MainViewModel.ROUTE_HOME) {
                 HomeScreen(
@@ -197,6 +214,9 @@ private fun FFLiteRoot(
                 SettingsScreen(
                     uiState = state,
                     onTheme = vm::setTheme,
+                    onColorStyle = vm::setColorStyle,
+                    onSeedColor = vm::setSeedColor,
+                    onDynamicColor = vm::setDynamicColor,
                     onFileNameTemplate = vm::setFileNameTemplate,
                     onHardwareAccel = vm::setHardwareAccel,
                     onAdvancedVisible = vm::setAdvancedVisible,

@@ -349,6 +349,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setTheme(mode) }
     }
 
+    fun setColorStyle(style: com.fflite.app.domain.ColorStyle) {
+        viewModelScope.launch { settingsStore.setColorStyle(style) }
+    }
+
+    fun setSeedColor(color: Int) {
+        viewModelScope.launch { settingsStore.setSeedColor(color) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setDynamicColor(enabled) }
+    }
+
     fun setFileNameTemplate(template: String) {
         viewModelScope.launch { settingsStore.setFileNameTemplate(template) }
     }

@@ -47,6 +47,22 @@ enum class ThemeMode(val label: String) {
     DARK("深色")
 }
 
+/**
+ * Prism 配色风格。
+ *
+ * - [VIVID] 鲜明：种子色直接作为强调色，饱和度高。
+ * - [TINTED] 染色：强调色不变，中性色注入同色系，层次统一。
+ * - [SOFT] 柔和：低彩度粉笔质感，长时间观看更舒适。
+ * - [MONOCHROME] 单色：完全去色，仅靠明度区分层级。
+ */
+@Serializable
+enum class ColorStyle(val label: String, val description: String) {
+    VIVID("鲜明", "种子色高饱和强调，操作层级最醒目"),
+    TINTED("染色", "中性色注入同色系，整体更统一"),
+    SOFT("柔和", "低彩度粉笔质感，夜间更舒适"),
+    MONOCHROME("单色", "去除彩色，只用明度区分层级")
+}
+
 @Serializable
 data class EncodeSpec(
     val format: OutputFormat = OutputFormat.MP4,

@@ -1,7 +1,10 @@
 package com.fflite.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fflite.app.domain.AudioCodecKind
@@ -49,6 +53,10 @@ import com.fflite.app.domain.VideoCodecKind
 import com.fflite.app.ui.MainUiState
 import com.fflite.app.ui.MainViewModel
 import com.fflite.app.ui.components.FFLiteBottomBar
+import com.fflite.app.ui.theme.LocalPrismScheme
+import com.fflite.app.ui.theme.prism.PrismCard
+import com.fflite.app.ui.theme.prism.PrismMotion
+import com.fflite.app.ui.theme.prism.PrismShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,12 +70,12 @@ fun PresetsScreen(
     val activeCount = uiState.tasks.count { it.status.isActive }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("预设", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         },
@@ -121,8 +129,12 @@ fun PresetsScreen(
             if (uiState.customPresets.isEmpty()) {
                 item {
                     Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        shape = PrismShapes.continuous(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
                     ) {
                         Text(
                             "还没有自定义预设。在“调整参数”页面右上角点击“存为预设”即可保存当前参数。",
@@ -174,7 +186,12 @@ fun PresetsScreen(
                 TextButton(onClick = {
                     deleteId = null
                     onDeleteCustom(id)
-                }) { Text("删除") }
+                }) {
+                    Text(
+                        "删除",
+                        color = LocalPrismScheme.current.destructive
+                    )
+                }
             },
             dismissButton = {
                 TextButton(onClick = { deleteId = null }) { Text("取消") }
@@ -189,17 +206,22 @@ private fun PresetListCard(
     onClick: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
-    Surface(
+    val interactionSource = remember { MutableInteractionSource() }
+    val deleteInteraction = remember { MutableInteractionSource() }
+    PrismCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .prismPressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = PrismShapes.continuous(20.dp),
+        contentPadding = 14.dp
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -224,15 +246,41 @@ private fun PresetListCard(
                 )
             }
             if (onDelete != null) {
-                IconButton(onClick = onDelete) {
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.prismPressScale(deleteInteraction, 0.9f),
+                    interactionSource = deleteInteraction
+                ) {
                     Icon(
                         Icons.Outlined.Delete,
                         "删除预设",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = LocalPrismScheme.current.destructive
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * Prism 按压反馈：按下时轻微缩小，松手后用 [PrismMotion.press] 弹回。
+ *
+ * 与涟漪不同，缩放反馈更贴近「液态玻璃」的观感：面板被按下去时会先塌陷一点。
+ */
+@Composable
+private fun Modifier.prismPressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.97f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = PrismMotion.press,
+        label = "prism-press-scale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 

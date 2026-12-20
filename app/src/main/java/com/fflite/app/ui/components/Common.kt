@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -50,6 +49,8 @@ import com.fflite.app.data.db.TaskStatus
 import com.fflite.app.domain.MediaItem
 import com.fflite.app.domain.OutputFormat
 import com.fflite.app.domain.OutputKind
+import com.fflite.app.ui.theme.LocalPrismScheme
+import com.fflite.app.ui.theme.prism.PrismShapes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -96,7 +97,11 @@ fun MediaSummaryCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -105,7 +110,7 @@ fun MediaSummaryCard(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(PrismShapes.continuous(16.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
@@ -158,7 +163,7 @@ fun SelectChips(
             AssistChip(
                 onClick = { onClick(index) },
                 label = { Text(label) },
-                shape = RoundedCornerShape(12.dp),
+                shape = PrismShapes.continuous(12.dp),
                 colors = if (selected) {
                     AssistChipDefaults.assistChipColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -182,13 +187,14 @@ fun SelectChips(
 
 @Composable
 fun StatusBadge(status: TaskStatus) {
+    val prism = LocalPrismScheme.current
     val colors = when (status) {
         TaskStatus.QUEUED -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         TaskStatus.RUNNING -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        TaskStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        TaskStatus.FAILED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        TaskStatus.COMPLETED -> prism.successContainer to prism.onSuccessContainer
+        TaskStatus.FAILED -> prism.destructiveContainer to prism.onDestructiveContainer
         TaskStatus.CANCELED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-        TaskStatus.INTERRUPTED -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f) to MaterialTheme.colorScheme.tertiary
+        TaskStatus.INTERRUPTED -> prism.warningContainer to prism.onWarningContainer
     }
     Surface(shape = CircleShape, color = colors.first) {
         Row(
@@ -230,17 +236,20 @@ fun TaskCard(
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onOpen),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        ),
+        shadowElevation = 2.dp
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(PrismShapes.continuous(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -318,11 +327,11 @@ fun TaskCard(
                         TaskStatus.INTERRUPTED -> task.errorMessage ?: "处理被中断"
                         else -> ""
                     }
-                    Text(
-                        detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (task.status == TaskStatus.FAILED) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (task.status == TaskStatus.FAILED) LocalPrismScheme.current.destructive
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -355,7 +364,7 @@ private fun TaskAction(label: String, icon: ImageVector, onClick: () -> Unit) {
         onClick = onClick,
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
         leadingIcon = { Icon(icon, null, modifier = Modifier.size(16.dp)) },
-        shape = RoundedCornerShape(10.dp),
+        shape = PrismShapes.continuous(12.dp),
         colors = AssistChipDefaults.assistChipColors(
             containerColor = Color.Transparent,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -376,7 +385,7 @@ fun EmptyState(icon: ImageVector, title: String, subtitle: String, modifier: Mod
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(PrismShapes.continuous(22.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
